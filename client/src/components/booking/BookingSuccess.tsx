@@ -8,9 +8,12 @@ interface BookingSuccessProps {
     date: string;
     slot: string;
     guests: string;
+    onPayWithKhalti?: () => void;
+    paying?: boolean;
+    paymentMessage?: string;
 }
 
-export default function BookingSuccess({ confirmedBooking, restaurant, date, slot, guests }: BookingSuccessProps) {
+export default function BookingSuccess({ confirmedBooking, restaurant, date, slot, guests, onPayWithKhalti, paying, paymentMessage }: BookingSuccessProps) {
     if (!confirmedBooking || !restaurant) return null;
 
     return (
@@ -48,7 +51,7 @@ export default function BookingSuccess({ confirmedBooking, restaurant, date, slo
                     </div>
                     <div className="flex items-center gap-3">
                         <Clock size={14} className="text-black/55" />
-                        <span>{slot} PM</span>
+                        <span>{slot}</span>
                     </div>
                     <div className="flex items-center gap-3">
                         <Users size={14} className="text-black/55" />
@@ -61,8 +64,27 @@ export default function BookingSuccess({ confirmedBooking, restaurant, date, slo
                 </div>
             </div>
 
+            {(paymentMessage || onPayWithKhalti) && (
+                <div className="bg-white border border-outline-variant/10 p-4 rounded-md text-left space-y-3">
+                    <p className="text-[10px] font-medium tracking-wider text-black/55 uppercase">Payment (Khalti Sandbox)</p>
+                    {paymentMessage && <p className="text-xs text-black/60">{paymentMessage}</p>}
+                    {onPayWithKhalti && confirmedBooking?.paymentStatus !== "paid" && (
+                        <button
+                            onClick={onPayWithKhalti}
+                            disabled={paying}
+                            className="w-full bg-[#5C2D91] hover:bg-[#4a2475] text-white py-3 text-xs font-medium tracking-widest uppercase transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                            {paying ? "Redirecting to Khalti..." : "Pay with Khalti (Sandbox)"}
+                        </button>
+                    )}
+                    {confirmedBooking?.paymentStatus === "paid" && (
+                        <p className="text-xs text-green-700 font-medium">Payment verified.</p>
+                    )}
+                </div>
+            )}
+
             {/* Action buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-4">
+            <div className="flex flex-col sm:flex-row gap-4 pt-2">
                 <Link
                     to="/dashboard"
                     className="flex-1 bg-primary hover:bg-primary-container text-white py-3.5 px-4 text-xs font-medium tracking-widest uppercase hover:text-secondary text-center cursor-pointer transition-colors"

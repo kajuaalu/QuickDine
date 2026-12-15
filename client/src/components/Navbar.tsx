@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAppContext } from "../context/AppContext.tsx";
 import { Menu, X, LogOut, LayoutDashboard, ShieldCheck } from "lucide-react";
@@ -32,7 +32,7 @@ export default function Navbar() {
         if (!user) {
             setAuthModalOpen(true);
         } else {
-            navigate("/dashboard");
+            if (user.role === "owner") navigate("/owner/dashboard"); else if (user.role === "admin") navigate("/admin/dashboard"); else navigate("/dashboard");
         }
     };
 
@@ -57,7 +57,7 @@ export default function Navbar() {
                         </Link>
                         <Link
                             to="/search"
-                            className={`text-sm transition-colors pb-1 border-b-2 border-transparent cursor-pointer ${location.pathname.startsWith("/search") ? "text-secondary border-secondary" : scrolled || location.pathname !== "/" ? "text-black/55 hover:text-primary" : "text-white/80 hover:text-white"}}`}
+                            className={`text-sm transition-colors pb-1 border-b-2 cursor-pointer ${location.pathname.startsWith("/search") ? "text-secondary border-secondary" : scrolled || location.pathname !== "/" ? "text-black/55 hover:text-primary border-transparent" : "text-white/80 hover:text-white border-transparent"}`}
                         >
                             Restaurants
                         </Link>
@@ -65,7 +65,7 @@ export default function Navbar() {
                             onClick={handleDashboardClick}
                             className={`text-sm transition-colors pb-1 border-b-2 border-transparent cursor-pointer text-left ${location.pathname === "/dashboard" ? "text-secondary border-secondary" : scrolled || location.pathname !== "/" ? "text-black/55 hover:text-primary" : "text-white/80 hover:text-white"}`}
                         >
-                            My Bookings
+                            {user?.role === "owner" ? "Owner Dashboard" : user?.role === "admin" ? "Admin Console" : "My Bookings"}
                         </button>
                     </div>
                 </div>
@@ -96,7 +96,7 @@ export default function Navbar() {
                                         className="w-full flex items-center gap-3 px-4 py-2.5 text-xs text-black/55 hover:text-primary hover:bg-surface transition-colors cursor-pointer text-left"
                                     >
                                         <LayoutDashboard size={14} />
-                                        My Bookings
+                                        {user?.role === "owner" ? "Owner Dashboard" : user?.role === "admin" ? "Admin Console" : "My Bookings"}
                                     </button>
 
                                     {user.role === "admin" && (
@@ -188,7 +188,7 @@ export default function Navbar() {
                                 </div>
                             </div>
                             <Link to="/dashboard" className="text-sm font-medium text-black/55 hover:text-primary">
-                                My Bookings
+                                {user?.role === "owner" ? "Owner Dashboard" : user?.role === "admin" ? "Admin Console" : "My Bookings"}
                             </Link>
                             {user.role === "admin" && (
                                 <Link to="/admin/dashboard" className="text-sm font-medium text-black/55 hover:text-primary">
@@ -225,3 +225,5 @@ export default function Navbar() {
         </nav>
     );
 }
+
+

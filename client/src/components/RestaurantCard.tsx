@@ -1,6 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
+﻿import { Link, useNavigate } from "react-router-dom";
 import { Star, MapPinIcon } from "lucide-react";
-import { dummyRating } from "../assets/assets.ts";
 
 interface RestaurantCardProps {
     restaurant: {
@@ -9,11 +8,11 @@ interface RestaurantCardProps {
         slug: string;
         cuisine: string;
         priceRange: string;
-        rating: number;
-        reviewCount: number;
+        rating?: number;
+        reviewCount?: number;
         location: string;
         image: string;
-        availableSlots: string[];
+        availableSlots?: string[];
         featured?: boolean;
         exclusive?: boolean;
     };
@@ -35,7 +34,7 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
             {/* Image & Badges */}
             <Link to={`/restaurant/${restaurant.slug}`} className="relative h-60 overflow-hidden block">
                 <img
-                    src={restaurant.image}
+                    src={restaurant.image || "/default_restaurant_Img.jpeg"}
                     alt={restaurant.name}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                     loading="lazy"
@@ -65,10 +64,13 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
                         <span className="text-[10px] font-medium text-secondary tracking-widest uppercase">{restaurant.cuisine}</span>
                         <div className="flex items-center gap-1.5">
                             <span className="text-[10px] font-medium text-black/55">{restaurant.priceRange}</span>
-                            <span className="text-black/55/30 text-xs">•</span>
+                            <span className="text-black/40 text-xs">·</span>
                             <div className="flex items-center gap-0.5 text-secondary">
                                 <Star size={12} fill="currentColor" />
-                                <span className="text-xs font-medium text-primary">{dummyRating.toFixed(1)}</span>
+                                <span className="text-xs font-medium text-primary">{Number(restaurant.rating ?? 0).toFixed(1)}</span>
+                                {typeof restaurant.reviewCount === "number" && (
+                                    <span className="text-[10px] text-black/50 ml-1">({restaurant.reviewCount})</span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -92,7 +94,7 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
                     <div className="border-t border-outline-variant/10 my-3"></div>
                     <span className="block text-[9px] font-medium text-black/55 tracking-wider uppercase mb-2">QUICK RESERVATION</span>
                     <div className="flex flex-wrap gap-1.5">
-                        {restaurant.availableSlots
+                        {(restaurant.availableSlots || [])
                             .filter((slot) => {
                                 const [slotHour, slotMinute] = slot.split(":").map(Number);
                                 const now = new Date();
@@ -122,3 +124,5 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
         </div>
     );
 }
+
+

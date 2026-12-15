@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Link } from "react-router-dom";
 import { CheckCircle, Utensils, MapPin, Users } from "lucide-react";
 
@@ -97,7 +97,7 @@ export default function AdminApprovals({ pendingRestaurants, otherRestaurants, b
                                             </Link>
                                         </td>
                                         <td className="p-4">
-                                            {r.cuisine} • {r.location}
+                                            {r.cuisine} â€¢ {r.location}
                                         </td>
                                         <td className="p-4 text-black/55">{r.owner?.name || "N/A"}</td>
                                         <td className="p-4 text-right space-x-3">

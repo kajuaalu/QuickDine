@@ -7,10 +7,13 @@ export interface IBooking extends Document {
     date: Date;
     time: string;
     guests: number;
-    ocasion?: string;
+    occasion?: string;
     specialRequests?: string;
-    status: 'confirmed' | 'cancelled' | 'completed';
+    status: "confirmed" | "cancelled" | "completed";
     bookingId: string;
+    paymentStatus: "unpaid" | "pending" | "paid" | "failed";
+    paymentMethod?: "khalti" | "none";
+    totalAmount: number; // NPR paisa
     createdAt: Date;
     updatedAt: Date;
 }
@@ -18,12 +21,12 @@ export interface IBooking extends Document {
 const BookingSchema = new Schema<IBooking>({
     user: {
         type: Schema.Types.ObjectId,
-        ref: 'User',
+        ref: "User",
         required: true,
     },
     restaurant: {
         type: Schema.Types.ObjectId,
-        ref: 'Restaurant',
+        ref: "Restaurant",
         required: true,
     },
     date: {
@@ -39,32 +42,43 @@ const BookingSchema = new Schema<IBooking>({
         required: true,
         min: 1,
     },
-    ocasion: {
+    occasion: {
         type: String,
         trim: true,
+        default: "",
     },
     specialRequests: {
         type: String,
         trim: true,
+        default: "",
     },
     status: {
         type: String,
-        enum: ['confirmed', 'cancelled', 'completed'],
-        default: 'confirmed',
+        enum: ["confirmed", "cancelled", "completed"],
+        default: "confirmed",
     },
     bookingId: {
         type: String,
         unique: true,
-        required: true,
+        default: () => `GR-${randomBytes(4).toString("hex").toUpperCase()}`,
+    },
+    paymentStatus: {
+        type: String,
+        enum: ["unpaid", "pending", "paid", "failed"],
+        default: "unpaid",
+    },
+    paymentMethod: {
+        type: String,
+        enum: ["khalti", "none"],
+        default: "none",
+    },
+    totalAmount: {
+        type: Number,
+        default: 0,
+        min: 0,
     },
 }, {
     timestamps: true,
-});
-
-BookingSchema.pre("save", function () {
-    if (!this.bookingId) {
-        this.bookingId = `GR-${randomBytes(4).toString("hex").toUpperCase()}`;
-    }
 });
 
 export const Booking = model<IBooking>('Booking', BookingSchema);
