@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { useAppContext } from "../context/AppContext.tsx";
 import { X, Mail, Lock, User, Phone } from "lucide-react";
+import toast from "react-hot-toast";
+import { useAppContext } from "../context/AppContext.tsx";
 
 export default function AuthModal() {
     const { isAuthModalOpen, setAuthModalOpen, login, register } = useAppContext();
@@ -34,17 +35,16 @@ export default function AuthModal() {
         e.preventDefault();
         setFormLoading(true);
 
-        let success: boolean;
-
-        if (isLoginTab) {
-            success = await login(email, password);
-        } else {
-            success = await register(name, email, password, phone, isOwner ? "owner" : "user");
-        }
+        const result = isLoginTab
+            ? await login(email.trim(), password)
+            : await register(name.trim(), email.trim(), password, phone.trim(), isOwner ? "owner" : "user");
 
         setFormLoading(false);
-        if (success) {
+        if (result.ok) {
+            toast.success(isLoginTab ? "Signed in successfully" : "Account created successfully");
             handleClose();
+        } else {
+            toast.error(result.message || "Authentication failed");
         }
     };
 

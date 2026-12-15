@@ -10,7 +10,8 @@ import PendingApproval from "../../components/owner/PendingApproval.tsx";
 import RequestRejected from "../../components/owner/RequestRejected.tsx";
 import OwnerBookings from "../../components/owner/OwnerBookings.tsx";
 import OwnerProfileDetails from "../../components/owner/OwnerProfileDetails.tsx";
-import { dummyMyBookingsData, dummyRestaurant } from "../../assets/assets.ts";
+import { api, getApiErrorMessage } from "../../lib/api";
+import toast from "react-hot-toast";
 
 export default function OwnerDashboard() {
     const { logout } = useAppContext();
@@ -20,13 +21,29 @@ export default function OwnerDashboard() {
     const [activeTab, setActiveTab] = useState<"bookings" | "details">("bookings");
 
     const fetchOwnerData = async () => {
-        setRestaurant(dummyRestaurant[0]);
-        setBookings(dummyMyBookingsData);
-        setLoading(false);
+        setLoading(true);
+        try {
+            const { data } = await api.get("/owner/restaurant");
+            // API returns the restaurant object directly (or null)
+            const rest = data && data._id ? data : (data?.restaurant ?? null);
+            setRestaurant(rest);
+            if (rest?._id) {
+                const bRes = await api.get("/owner/bookings");
+                setBookings(Array.isArray(bRes.data) ? bRes.data : []);
+            } else {
+                setBookings([]);
+            }
+        } catch (error) {
+            toast.error(getApiErrorMessage(error, "Failed to load owner dashboard"));
+            setRestaurant(null);
+            setBookings([]);
+        } finally {
+            setLoading(false);
+        }
     };
 
     useEffect(() => {
-        (async () => await fetchOwnerData())();
+        fetchOwnerData();
     }, []);
 
     if (loading) {
@@ -54,7 +71,7 @@ export default function OwnerDashboard() {
 
                 {/* Case 1: No Restaurant Setup Profile */}
                 {!restaurant ? (
-                    <RestaurantWizard setRestaurant={setRestaurant} />
+                    <RestaurantWizard onCreated={(r) => { setRestaurant(r); setBookings([]); }} />
                 ) : restaurant.status === "pending" ? (
                     /* Case 2: Profile Pending Approval */
                     <PendingApproval restaurant={restaurant} />

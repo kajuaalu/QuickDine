@@ -8,7 +8,7 @@ import CuisineBrowse from "../components/home/CuisineBrowse.tsx";
 import TrendingRow from "../components/home/TrendingRow.tsx";
 import MembershipSection from "../components/home/MembershipSection.tsx";
 import NewsletterCTA from "../components/home/NewsletterCTA.tsx";
-import { dummyFeaturedRestaurants } from "../assets/assets.ts";
+import { api, getApiErrorMessage } from "../lib/api";
 
 export default function Home() {
     const [trending, setTrending] = useState<any[]>([]);
@@ -16,8 +16,18 @@ export default function Home() {
 
     useEffect(() => {
         const fetchTrending = async () => {
-            setTrending(dummyFeaturedRestaurants);
-            setLoading(false);
+            try {
+                const { data } = await api.get("/restaurants/featured");
+                const featured = Array.isArray(data?.featured) ? data.featured : [];
+                const popular = Array.isArray(data?.popular) ? data.popular : [];
+                // Prefer featured, fall back to popular
+                setTrending(featured.length > 0 ? featured : popular);
+            } catch (error) {
+                console.error("Failed to load featured restaurants:", getApiErrorMessage(error));
+                setTrending([]);
+            } finally {
+                setLoading(false);
+            }
         };
         fetchTrending();
     }, []);

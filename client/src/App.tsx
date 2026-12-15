@@ -6,6 +6,7 @@ import BookingConfirmation from "./pages/BookingConfirmation.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
 import OwnerDashboard from "./pages/owner/OwnerDashboard.tsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
+import PaymentVerify from "./pages/PaymentVerify.tsx";
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
 import { Toaster } from "react-hot-toast";
 
@@ -41,8 +42,16 @@ export default function App() {
                 <Route 
                     path="/dashboard" 
                     element={
-                        <ProtectedRoute>
+                        <ProtectedRoute allowedRoles={["user"]}>
                             <Dashboard />
+                        </ProtectedRoute>
+                    } 
+                />
+                <Route 
+                    path="/payment/verify" 
+                    element={
+                        <ProtectedRoute allowedRoles={["user"]}>
+                            <PaymentVerify />
                         </ProtectedRoute>
                     } 
                 />

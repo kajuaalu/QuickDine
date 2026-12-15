@@ -1,119 +1,143 @@
-// register a new user
-// POST /api/auth/register'
+import { Request, Response } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import User, { IUser } from "../models/User.js";
+import { AuthRequest } from "../middlewares/auth.js";
 
-import { Request, Response } from 'express';
-import User, { IUser } from '../models/User.js';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import {AuthRequest} from '../middlewares/auth.js';
+const ALLOWED_REGISTER_ROLES = new Set(["user", "owner"]);
 
-//helper function to generate JWT token
-const generateToken = (id: string): string => {
-    return jwt.sign(
-        { id }, 
-        process.env.JWT_SECRET as string, //process.env.JWT_SECRET is expected to be a string, but it can be undefined if not set. The 'as string' assertion tells TypeScript to treat it as a string, but you should ensure that the environment variable is set correctly in your deployment environment.
-        { expiresIn: '30d' }
-    );
-};//"Take a user's ID, create a signed JWT using my secret key, and make it expire after 30 days."
-
-
-//aync means that the function will return a promise, and you can use await inside it to wait for asynchronous operations to complete. 
-// The Promise<void> return type indicates that this function does not return any value when it resolves.
-export const registerUser = async (req: Request, res: Response): Promise<void> => {
-    try {
-        //object destructuring to extract the name, email, password, phone, and role properties from the req.body object.
-        //  This is a common pattern in JavaScript and TypeScript to make it easier to work with objects.
-        const { name, email, password, phone, role } = req.body; //request body is expected to contain these properties when a user is registering.
-
-        // Check if user already exists
-        const existingUser: IUser | null = await User.findOne({ email });
-        if (existingUser) {
-            res.status(400).json({ message: 'User already exists' }); 
-            return;
-        }
-
-        const salt = await bcrypt.genSalt(10);//generate a salt for hashing the password. The number 10 is the cost factor, which determines how computationally expensive the hashing process will be. A higher number means more security but also more processing time.
-        const hashedPassword = await bcrypt.hash(password, salt);
-
-        // Create user
-        const user = await User.create({
-            name,
-            email,
-            password: hashedPassword,
-            phone,
-            role,
-        });//create a new user in the database with the provided name, email, hashed password, phone, and role. The User.create method is an asynchronous operation that returns a promise resolving to the newly created user document.
-
-        if (user) {//if the user was successfully created, send a response with status code 201 (Created) and a JSON object containing the user's details and a JWT token.
-            res.status(201).json({
-                _id: user._id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone,
-                role: user.role,
-                token: generateToken(user._id.toString())
-            })
-        } else {
-            res.status(400).json({ message: 'Invalid user data' });
-        }
-    } catch (error : any) {
-        console.error(error);
-        res.status(500).json({ message: 'Server error' });//status code 500 indicates that there was an internal server error, and the message 'Server error' is sent back to the client. This is a generic error message that doesn't expose any sensitive information about the server or the database.
-    }
+function signToken(id: string): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+  return jwt.sign({ id }, secret, { expiresIn: "30d" });
 }
 
-//authenticate a user and get token
-// POST /api/auth/login
-export const loginUser = async (req: Request, res: Response): Promise<void> => {
-    try {
-        const { email, password } = req.body;
-        
-        if (!email || !password) {
-            res.status(400).json({ message: 'Please provide email and password' });
-            return;
-        }
+function sanitizeUser(user: IUser) {
+  return {
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
 
-        //check for user
-        const user = await User.findOne({ email });
-        if(!user) {
-            res.status(400).json({ message: 'Invalid credentials' });
-            return;
-        }
+function isValidEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
-        // Check if password matches
-        const isMatch = await bcrypt.compare(password, user.password as string);//bcrypt.compare takes the plain text password provided by the user and the hashed password stored in the database, and checks if they match. It returns a boolean value indicating whether the passwords are the same.
-        if(!isMatch) {
-            res.status(400).json({ message: 'Invalid credentials' });
-            return;
-        }
+// POST /api/auth/register
+export const registerUser = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const name = String(req.body?.name || "").trim();
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+    const phone = String(req.body?.phone || "").trim();
+    const requestedRole = String(req.body?.role || "user").trim().toLowerCase();
 
-        res.json({
-                _id: user._id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone,
-                role: user.role,
-                token: generateToken(user._id.toString())
-            })
-        
-    } catch (error : any) {
-        console.error(error);
-        res.status(500).json({ message: error.message || 'Server error' });
+    if (!name || !email || !password || !phone) {
+      res.status(400).json({ message: "Name, email, password, and phone are required" });
+      return;
     }
+    if (!isValidEmail(email)) {
+      res.status(400).json({ message: "Please provide a valid email address" });
+      return;
+    }
+    if (password.length < 6) {
+      res.status(400).json({ message: "Password must be at least 6 characters" });
+      return;
+    }
+    if (phone.length < 7) {
+      res.status(400).json({ message: "Please provide a valid phone number" });
+      return;
+    }
+    if (!ALLOWED_REGISTER_ROLES.has(requestedRole)) {
+      res.status(400).json({ message: "Invalid account type" });
+      return;
+    }
+
+    const existingEmail = await User.findOne({ email });
+    if (existingEmail) {
+      res.status(409).json({ message: "An account with this email already exists" });
+      return;
+    }
+    const existingPhone = await User.findOne({ phone });
+    if (existingPhone) {
+      res.status(409).json({ message: "An account with this phone number already exists" });
+      return;
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      phone,
+      role: requestedRole as "user" | "owner",
+    });
+
+    res.status(201).json({
+      token: signToken(user._id.toString()),
+      user: sanitizeUser(user),
+    });
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      const field = Object.keys(error.keyPattern || {})[0] || "field";
+      res.status(409).json({ message: `An account with this ${field} already exists` });
+      return;
+    }
+    console.error("registerUser error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
 };
 
-//get user profile
-// GET /api/auth/me
-//@access Private
-export const getUserProfile = async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-       if (!req.user) {
-            res.status(401).json({ message: 'Not authorized' });
-            return;
-        }
-        res.json(req.user);
-    } catch (error : any) {
-        console.error(error);
-        res.status(500).json({ message: error.message || 'Server error' });
+// POST /api/auth/login
+export const loginUser = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+
+    if (!email || !password) {
+      res.status(400).json({ message: "Email and password are required" });
+      return;
     }
+
+    const user = await User.findOne({ email });
+    if (!user || !user.password) {
+      res.status(401).json({ message: "Invalid email or password" });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      res.status(401).json({ message: "Invalid email or password" });
+      return;
+    }
+
+    res.json({
+      token: signToken(user._id.toString()),
+      user: sanitizeUser(user),
+    });
+  } catch (error: any) {
+    console.error("loginUser error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// GET /api/auth/me
+export const getUserProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ message: "Not authorized" });
+      return;
+    }
+    res.json({ user: sanitizeUser(req.user) });
+  } catch (error: any) {
+    console.error("getUserProfile error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
 };
